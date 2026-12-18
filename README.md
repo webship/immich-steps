@@ -2,6 +2,10 @@
 
 # immich-steps
 
+<!-- links:start -->
+**Links:** [npm](https://www.npmjs.com/package/@webship-js/immich-steps) · [GitHub](https://github.com/webship/immich-steps) · [Issues](https://github.com/webship/immich-steps/issues) · [Releases](https://github.com/webship/immich-steps/releases) · [Docs](https://webship.co/docs/webship-js/2.0.x/immich-step-definitions) · [Webship-js](https://webship.co/docs/webship-js/2.0.x)
+<!-- links:end -->
+
 Cucumber step definitions for Immich, the self-hosted photo and video library, for
 [webship-js](https://webship.co/docs/webship-js/2.0.x), a BDD browser automation harness built on Playwright and
 Cucumber-js.
@@ -73,6 +77,8 @@ require: [
 ],
 ```
 
+In the [Webship Workspace](https://webship.co/docs/webship-workspace/1.0.x) (container-based, DDEV by default), the [`@webship.co/workspace-immich`](https://webship.co/docs/webship-workspace/1.0.x/plugins/immich) plugin builds a site and wires this pack into its tests: see [its Install section](https://github.com/webship/workspace-immich#install).
+
 ## Quick start
 
 Sign in first, the way a person does, then use the library:
@@ -90,6 +96,17 @@ Feature: The first photos
 
 `Given I am signed in to the library as "user"` signs in through the API instead (faster), and opens the library
 with the session it gets. The login form is for the scenarios about signing in.
+
+## Users and roles
+
+The accounts this suite signs in as, each with a real role of Immich (the build makes them with its own tools).
+
+| User | Role in Immich | What they can do |
+| --- | --- | --- |
+| `admin` | admin | Server settings, users, libraries |
+| `user` | user | Own photos, albums, sharing |
+
+Roles as Immich documents them: https://docs.immich.app/administration/user-management
 
 ## Test users
 
