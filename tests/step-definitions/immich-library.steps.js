@@ -10,6 +10,7 @@ const { When, Then } = require('@cucumber/cucumber');
 const h = require('./immich-helpers');
 
 const { friendly, failure } = h;
+const { readUntil } = require('webship-js/tests/step-definitions/webship');
 
 /** The upload's answer read: its asset, or a failure that says what the library did with the file. */
 async function uploaded(page, file, answer) {
@@ -131,10 +132,9 @@ async function holding(world, file) {
  *
  */
 Then(/^the library should hold "([^"]+)"$/, async function (file) {
-  for (let i = 0; i < 20; i += 1) {
-    if ((await holding(this, file)).length) return;
-    await h.pause(500);
-  }
+  // webship-js's readUntil asks the search again until it finds the file (an upload just taken), within the step length.
+  const found = await readUntil(this, () => holding(this, file), (list) => list.length > 0, h.WAIT.photo);
+  if (found && found.length) return;
   throw friendly({ message: `Expected the library to hold "${file}", but its search finds no such file outside the trash.`, hint: 'Upload it first in the scenario, as the account the API is signed in as.' });
 });
 
@@ -186,8 +186,10 @@ Then(/^the timeline should show the photo taken on "([^"]+)"$/, async function (
  *
  */
 Then(/^the timeline should not show the photo taken on "([^"]+)"$/, async function (date) {
-  await this.page.waitForLoadState('networkidle').catch(() => {});
-  if (await h.photoShows(this.page, date, 1000)) {
+  await h.settlePage(this.page);
+  // Web-first: passes at once when the photo is not drawn, and waits (the step length) for one that is leaving.
+  const gone = await h.photo(this.page, date).filter({ visible: true }).first().waitFor({ state: 'hidden', timeout: h.WAIT.photo }).then(() => true, () => false);
+  if (!gone) {
     throw failure(this.page, `Expected the timeline not to show the photo taken on "${date}", but it does.`, {
       hint: 'A photo in the trash leaves the timeline; check that the scenario moved this one.',
     });
@@ -371,7 +373,7 @@ When(/^(?:I|we) press "([^"]+)" in the library's message$/, async function (name
     });
   }
   await button.click();
-  await page.waitForLoadState('networkidle').catch(() => {});
+  await h.settlePage(page);
 });
 
 /**
@@ -405,7 +407,7 @@ When(/^(?:I|we) confirm "([^"]+)"$/, async function (name) {
   }
   await confirm.click();
   await asks.waitFor({ state: 'hidden', timeout: h.WAIT.dialog }).catch(() => {});
-  await page.waitForLoadState('networkidle').catch(() => {});
+  await h.settlePage(page);
 });
 
 /**

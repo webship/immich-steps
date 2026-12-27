@@ -22,18 +22,44 @@ const path = require('path');
 const webship = require('webship-js/tests/step-definitions/webship');
 const api = require('webship-js/tests/step-definitions/api.steps');
 
-const { friendly, failure, sendRequest, onNewPage } = webship;
+const { Before } = require('@cucumber/cucumber');
 
-// The budgets of the waits (milliseconds): each is a ceiling, not a pause.
+const { friendly, failure, sendRequest, onNewPage, waitBudget, readUntil, smartSettle, gotoUrl } = webship;
+
+// The World of the scenario that runs now, for the configured lengths of the waits.
+let current = null;
+Before(function () {
+  current = this;
+});
+
+/**
+ * A length of the pack's own (`worldParameters.immich.waits.<name>` of cucumber.js, in milliseconds; the env var
+ * IMMICH_WAIT_<NAME> wins), else webship-js's page length.
+ */
+function packWait(name) {
+  const fromEnv = Number(process.env[`IMMICH_WAIT_${name.toUpperCase()}`]);
+  const waits = current && current.parameters && current.parameters.immich && current.parameters.immich.waits;
+  const fromConfig = Number(waits && waits[name]);
+  return fromEnv > 0 ? fromEnv : fromConfig > 0 ? fromConfig : waitBudget(current, 'page');
+}
+
+// The budgets of the waits (milliseconds): each is a ceiling, not a pause, and each comes from the configuration:
+// webship-js's waitBudget (WEBSHIP_WAIT_<KIND>, then worldParameters.timeouts.<kind> of cucumber.js) for the scenario
+// that runs now, or the pack's own lengths (worldParameters.immich.waits).
 const WAIT = {
-  page: 20000,      // a page of the library to draw itself
-  upload: 30000,    // an upload to be answered
-  process: 60000,   // the library's jobs to finish with an upload (its details read, its thumbnail made)
-  photo: 15000,     // a photo to show in the timeline, an album, a search, the trash or a shared page
-  message: 10000,   // a message (a toast, a form's error) to show
-  dialog: 10000,    // a dialog to ask, and to close once answered
-  call: 15000,      // a call of the page to its API to be answered
+  get page() { return waitBudget(current, 'page'); },       // a page of the library to draw itself
+  get upload() { return packWait('upload'); },             // an upload to be answered
+  get process() { return packWait('process'); },           // the library's jobs to finish with an upload (its details read, its thumbnail made)
+  get photo() { return waitBudget(current, 'step'); },      // a photo to show in the timeline, an album, a search, the trash or a shared page
+  get message() { return waitBudget(current, 'lookup'); },  // a message (a toast, a form's error) to show
+  get dialog() { return waitBudget(current, 'lookup'); },   // a dialog to ask, and to close once answered
+  get call() { return waitBudget(current, 'step'); },       // a call of the page to its API to be answered
 };
+
+/** Let the page settle after an action (webship-js's smartSettle, within the page length). */
+async function settlePage(page) {
+  await smartSettle(page, WAIT.page);
+}
 
 // The text of a photo's image, as the library writes it: "Image taken on May 1, 2024".
 const TAKEN_ON = 'Image taken on ';
@@ -340,8 +366,8 @@ async function callOf(page, method, pattern, action, budget) {
 /** The library's page of a path, loaded and drawn (its navigation or the photos' area). */
 async function open(world, p) {
   const page = world.page;
-  await page.goto(absolute(world, p), { waitUntil: 'domcontentloaded' });
-  await page.waitForLoadState('networkidle', { timeout: WAIT.page }).catch(() => {});
+  await gotoUrl(page, absolute(world, p));
+  await settlePage(page);
 }
 
 /**
@@ -350,23 +376,19 @@ async function open(world, p) {
  * the day it was uploaded, or not drawn at all. `options` sign the requests as `request` does.
  */
 async function processed(world, id, options) {
-  const deadline = Date.now() + WAIT.process;
-  let last;
-  while (Date.now() < deadline) {
-    last = await request(world, 'GET', `/api/assets/${id}`, options);
-    const asset = (last && last.data) || {};
-    if (last.status === 200 && asset.exifInfo && asset.thumbhash) return asset;
-    await pause(500);
-  }
+  const done = (answer) => answer && answer.status === 200 && answer.data && answer.data.exifInfo && answer.data.thumbhash;
+  // webship-js's readUntil asks again until the asset is done, within the configured length.
+  const last = await readUntil(world, () => request(world, 'GET', `/api/assets/${id}`, options), done, WAIT.process);
+  if (done(last)) return last.data;
   throw friendly({
     message: `The library took the upload (asset ${id}), but did not finish with it within ${WAIT.process / 1000} s: ${last && last.status === 200 ? 'its details or its thumbnail are not there yet' : `it answered ${last ? last.status : 'nothing'}`}.`,
     hint: 'The library works its uploads in jobs: check its Job Queues (Administration) and its log.',
   });
 }
 
-/** Pause; only to let a page settle between two polls, never as a wait for something. */
-function pause(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+/** Deprecated: no step pauses. Kept exported for 2.0.x: it settles the World's page (webship-js's smartSettle). */
+async function pause() {
+  if (current && current.page) await settlePage(current.page);
 }
 
 // ---------------------------------------------------------------------------
@@ -445,7 +467,7 @@ async function removeTestContent(world, handle) {
 }
 
 module.exports = {
-  WAIT, TAKEN_ON, TEST_FILE, TEST_NAME, TEST_ACCOUNT,
+  WAIT, settlePage, TAKEN_ON, TEST_FILE, TEST_NAME, TEST_ACCOUNT,
   settings, base, absolute, user, request, said, signIn, tokenOf, signApi, apiAuth,
   fixture, mimeOf, photo, photosShown, photoShows, messagesShown, messageShown, dialog, callOf, open, processed, pause,
   assetsOf, counts, removeMade, removeTestContent,

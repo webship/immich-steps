@@ -138,7 +138,7 @@ When(/^(?:I|we) open the shared link signed out$/, async function () {
   this.immichSharedPage = await this.immichSharedContext.newPage();
   const address = h.absolute(this, `/share/${this.immichSharedLink.slug || this.immichSharedLink.key}`);
   const answer = await this.immichSharedPage.goto(address, { waitUntil: 'domcontentloaded' });
-  await this.immichSharedPage.waitForLoadState('networkidle', { timeout: h.WAIT.page }).catch(() => {});
+  await h.settlePage(this.immichSharedPage);
   if (!answer || answer.status() >= 400) {
     throw failure(this.immichSharedPage, `Expected the shared link to open, but ${address.replace(/\/share\/.*/, '/share/…')} answered ${answer ? answer.status() : 'nothing'}.`, { hint: 'The link may have expired, or been removed.' });
   }
@@ -183,7 +183,7 @@ When(/^(?:I|we) search the library for the file name "([^"]+)"$/, async function
     throw failure(page, `Expected the library to search for the file name "${name}", but it ${answer ? `answered ${answer.status()}` : 'sent no search'}.`, { hint: 'Sign in first: Given I am signed in to the library as "user".' });
   }
   this.immichSearch = { name, found: ((await answer.json()).assets || {}).total };
-  await page.waitForLoadState('networkidle').catch(() => {});
+  await h.settlePage(page);
 });
 
 /**

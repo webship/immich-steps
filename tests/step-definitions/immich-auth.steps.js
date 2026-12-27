@@ -13,6 +13,7 @@ const { When, Given, Before, After } = require('@cucumber/cucumber');
 const h = require('./immich-helpers');
 
 const { friendly, failure } = h;
+const { readUntil } = require('webship-js/tests/step-definitions/webship');
 
 /** Fill in the login form and send it; the sign-in's answer. */
 async function sendLoginForm(world, email, password) {
@@ -141,8 +142,7 @@ When(/^(?:I|we) get past the library's first-run wizard$/, async function () {
     if (!next) break;
     seen.push(next);
     await page.getByRole('button', { name: next, exact: true }).last().click();
-    await page.waitForLoadState('networkidle').catch(() => {});
-    await h.pause(300);
+    await h.settlePage(page);
   }
   if (new URL(page.url()).pathname.startsWith('/auth/onboarding')) {
     throw failure(page, `Expected the first-run wizard to end, but it is still at ${page.url()} after: ${seen.join(' → ')}.`, {
@@ -231,14 +231,14 @@ function registry(world) {
 
 /** The counts of every account, read again until they match `expected` or the budget runs out (removals are jobs). */
 async function settle(world, expected) {
-  let now = {};
-  for (let i = 0; i < 20; i += 1) {
-    now = {};
+  const read = async () => {
+    const now = {};
     for (const handle of Object.keys(expected)) now[handle] = await h.counts(world, handle);
-    if (JSON.stringify(now) === JSON.stringify(expected)) return now;
-    await h.pause(750);
-  }
-  return now;
+    return now;
+  };
+  // webship-js's readUntil reads again until the counts match, within the page length.
+  const now = await readUntil(world, read, (counts) => JSON.stringify(counts) === JSON.stringify(expected), h.WAIT.page);
+  return now || read();
 }
 
 Before({ tags: '@removes-test-content' }, async function () {
