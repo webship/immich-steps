@@ -373,7 +373,8 @@ When(/^(?:I|we) press "([^"]+)" in the library's message$/, async function (name
     });
   }
   await button.click();
-  await h.settlePage(page);
+  // No settle of its own here: it would wait out the timer that takes the next message away. webship-js settles
+  // after a "press" step, briefly.
 });
 
 /**
@@ -407,7 +408,8 @@ When(/^(?:I|we) confirm "([^"]+)"$/, async function (name) {
   }
   await confirm.click();
   await asks.waitFor({ state: 'hidden', timeout: h.WAIT.dialog }).catch(() => {});
-  await h.settlePage(page);
+  // No settle of its own here: it would wait out the timer that takes the library's message away ("Restored 1
+  // asset"). webship-js settles after a "confirm" step, briefly.
 });
 
 /**
