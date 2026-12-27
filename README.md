@@ -137,6 +137,11 @@ with `Given the library has a new account "newcomer"`.
 | --- | --- | --- |
 | `fixtures` | `tests/fixtures` | The project's folder of files to upload. A file not there is looked for in the pack's own: `webship-test-red.jpg` (taken on May 1, 2024), `webship-test-blue.jpg` (August 15, 2023) and `webship-test-green.jpg` (December 24, 2022). These are three photos made for the pack, with no person in them. |
 | `manager` | `admin` | The account that makes and removes the test accounts. |
+| `waits` | `{ upload: 30000, process: 40000 }` | How long, in milliseconds, an upload may take to be answered, and the library's jobs to finish with it (its details read, its thumbnail made). `IMMICH_WAIT_UPLOAD` and `IMMICH_WAIT_PROCESS` win. Keep each below webship-js's 45 s step timeout. |
+
+The other waits are webship-js's lengths, `worldParameters.timeouts` in milliseconds (`WEBSHIP_WAIT_<KIND>` wins):
+`lookup` for a message or a dialog (10 s in this repository), `step` for a photo to show or a call of the page (15 s),
+`page` for a page to draw itself (20 s). The pack needs webship-js 2.0.23 or later.
 
 ### `@removes-test-content`
 

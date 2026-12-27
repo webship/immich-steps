@@ -78,6 +78,9 @@ module.exports = {
         // Where the files a scenario uploads are: the project's own folder first, then the pack's (three test photos).
         fixtures: 'tests/fixtures',
         manager: 'admin',
+        // The pack's own wait lengths (milliseconds): an upload to be answered, and the library's jobs to finish with
+        // it, each kept below webship-js's 45 s step timeout. IMMICH_WAIT_UPLOAD and IMMICH_WAIT_PROCESS change them.
+        waits: { upload: 30000, process: 40000 },
       },
       // Video of the browser: 'off', 'on', 'on-failure' or 'tag' (scenarios tagged @video; @no-video opts out).
       video: { mode: process.env.WEBSHIP_VIDEO || 'off', dir: './videos', size: { width: 1280, height: 720 }, filenamePattern: '{datetime}.{feature_file}.{scenario}.{status}.{ext}' },
@@ -92,6 +95,14 @@ module.exports = {
       },
       // The waits webship-js adds around each page, scenario and step (milliseconds). The steps of
       // this pack wait on the app itself (its calls to the API, its messages, the pages it loads).
+      // The wait lengths of webship-js's waitBudget(), in milliseconds, which the pack's waits take: lookup (a message,
+      // a dialog), step (a photo to show, a call of the page) and page (a page to draw itself). WEBSHIP_WAIT_LOOKUP,
+      // WEBSHIP_WAIT_STEP and WEBSHIP_WAIT_PAGE change them.
+      timeouts: {
+        lookup: 10000,
+        step: 15000,
+        page: 20000,
+      },
       minWaitTime: {
         page: 3000,
         before_scenario: 0,
